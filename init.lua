@@ -177,6 +177,33 @@ autocmd('FileType', {
     vim.opt_local.list = false
   end,
 })
+local fugitive_au = augroup('FugitiveOpenRight', { clear = true })
+autocmd('FileType', {
+  group = fugitive_au,
+  pattern = 'fugitive',
+  callback = function(ev)
+    vim.keymap.set('n', '<CR>', function()
+      local source_win = vim.api.nvim_get_current_win()
+      local tab = vim.api.nvim_get_current_tabpage()
+      local existing_wins = {}
+      for _, win in ipairs(vim.api.nvim_tabpage_list_wins(tab)) do
+        existing_wins[win] = true
+      end
+
+      local enter = vim.api.nvim_replace_termcodes('<Plug>fugitive:<CR>', true, false, true)
+      vim.cmd.normal({ args = { enter } })
+
+      local destination = vim.api.nvim_get_current_win()
+      if destination ~= source_win
+          and not existing_wins[destination]
+          and vim.api.nvim_win_is_valid(source_win)
+          and vim.api.nvim_win_get_tabpage(source_win) == tab
+          and vim.api.nvim_get_current_tabpage() == tab then
+        vim.cmd.wincmd('L')
+      end
+    end, { buffer = ev.buf })
+  end,
+})
 autocmd('FilterWritePre', {
   group = disable_au,
   callback = function()
@@ -387,7 +414,20 @@ require('lazy').setup({
       })
     end,
   },
-  { 'lcroberts/persistent-colorscheme.nvim', lazy = true, event = 'ColorScheme', opts = {} },
+  {
+    'lcroberts/persistent-colorscheme.nvim',
+    lazy = false,
+    priority = 1000,
+    dependencies = { 'RRethy/base16-nvim', 'Aejkatappaja/cendre' },
+    opts = {},
+    config = function(_, opts)
+      require('persistent-colorscheme').setup(opts)
+      -- Run fallback after restore so a saved colorscheme is not overwritten.
+      if not vim.g.colors_name then
+        pcall(vim.cmd.colorscheme, 'cendre')
+      end
+    end,
+  },
 
   {
     'nvim-lualine/lualine.nvim',
@@ -660,9 +700,3 @@ require('lazy').setup({
 }, {
   lockfile = vim.fn.expand('~/dotfiles/lazy-lock.json'),
 })
-
--- ============================================================================
--- Colorscheme
--- ============================================================================
-
-pcall(vim.cmd.colorscheme, 'cendre')
